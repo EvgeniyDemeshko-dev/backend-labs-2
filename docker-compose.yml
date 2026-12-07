@@ -1,0 +1,55 @@
+services:
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./frontend/dist:/srv/www/static:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - nodejs
+
+  nodejs:
+    build: ./node-app
+    restart: unless-stopped
+    environment:
+      DB_HOST: pg
+      DB_PORT: "5432"
+      DB_USER: pguser
+      DB_PASSWORD: password
+      DB_NAME: nestjs
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+    depends_on:
+      pg:
+        condition: service_healthy
+
+  pg:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pguser
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: nestjs
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pguser -d nestjs"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  adminer:
+    image: adminer
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      - pg
+
+volumes:
+  pg-data:
